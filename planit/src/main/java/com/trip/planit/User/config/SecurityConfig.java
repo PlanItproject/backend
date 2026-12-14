@@ -29,12 +29,10 @@ public class SecurityConfig {
 
     public SecurityConfig(JwtRequestFilter jwtRequestFilter) {
         this.jwtRequestFilter = jwtRequestFilter;
-        System.out.println("JwtRequestFilter instance injected: " + jwtRequestFilter);
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        System.out.println("Configuring SecurityFilterChain...");
         // CSRF 비활성화 (stateless JWT 기반이므로)
         http.csrf(csrf -> csrf.disable());
 

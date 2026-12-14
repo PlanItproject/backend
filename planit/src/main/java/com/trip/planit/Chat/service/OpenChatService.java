@@ -66,6 +66,11 @@ public class OpenChatService {
     return room;
   }
   /** 방 목록 조회 */
+  @Transactional(readOnly = true)
+  public List<com.trip.planit.Chat.dto.OpenChatRoomSummary> listRoomSummaries() {
+    return openChatRoomRepository.findRoomSummaries();
+  }
+
   public List<ChatRoom> listRooms() {
     return chatRoomRepository.findByRoomType(RoomType.OPEN);
   }

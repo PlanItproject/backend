@@ -1,5 +1,7 @@
 package com.trip.planit.community.follow.controller;
 
+import com.trip.planit.community.follow.dto.FollowUserDto;
+
 import com.trip.planit.User.service.UserService;
 import com.trip.planit.community.follow.service.FollowService;
 import com.trip.planit.User.entity.User;
@@ -50,10 +52,7 @@ public class FollowController {
 
     // 팔로잉 목록 조회
     @GetMapping("/following/{userId}")
-    public List<User> getFollowings(@PathVariable Long userId) {
-        User user = new User();
-        user.setUserId(userId); // 임시 User 객체
-        return followService.getFollowings(user);
+    public List<FollowUserDto> getFollowings(@PathVariable Long userId) {
+        return followService.getFollowingUsers(userId);
     }
 }
-

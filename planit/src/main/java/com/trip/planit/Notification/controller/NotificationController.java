@@ -73,8 +73,9 @@ public class NotificationController {
 
     @GetMapping
     @Operation(summary = "전체 알림 조회", description = "전체 알림 조회")
-    public ResponseEntity<List<NotificationDto>> getAllNotifications() {
-        return ResponseEntity.ok(notificationService.getAllNotifications());
+    public ResponseEntity<List<NotificationDto>> getAllNotifications(@RequestParam(required = false) Integer page,
+                                                                     @RequestParam(required = false) Integer size) {
+        return ResponseEntity.ok(notificationService.getAllNotifications(page, size));
     }
 
     @GetMapping("/date")

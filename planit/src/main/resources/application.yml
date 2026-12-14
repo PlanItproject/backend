@@ -32,9 +32,10 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQL8Dialect
+        default_batch_fetch_size: 100   # 지연 로딩 컬렉션/프록시를 IN 쿼리로 묶어서 조회 (N+1 완화)
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: ${JPA_SHOW_SQL:false}     # 운영 기본값 off, 필요 시 JPA_SHOW_SQL=true
 
   mail:
     host: smtp.gmail.com
@@ -66,8 +67,11 @@ google:
 
 logging:
   level:
-    org.springframework.web: DEBUG
-    org.springframework.web.servlet.DispatcherServlet: TRACE
+    org.springframework.web: ${WEB_LOG_LEVEL:INFO}
+    com.trip.planit: ${APP_LOG_LEVEL:INFO}
+
+app:
+  upload-dir: ${UPLOAD_DIR:uploads}
 
 aws:
   s3:
@@ -77,5 +81,5 @@ aws:
     bucketName: ${AWS_S3_BUCKET_NAME}
 
 amadeus:
-  clientId: dsje7yv9MN7hxcYnHRymquJPZrAdkHyP
-  clientSecret: XB4GAENJV89oWea2
+  clientId: ${AMADEUS_CLIENT_ID:}
+  clientSecret: ${AMADEUS_CLIENT_SECRET:}

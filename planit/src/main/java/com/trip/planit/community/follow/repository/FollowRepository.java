@@ -24,4 +24,8 @@ public interface FollowRepository extends JpaRepository<Follow, Long> {
 
     // 특정 팔로우 관계 조회
     Optional<Follow> findByFollowerAndFollowing(User follower, User following);
+
+    /** 특정 유저가 팔로우하는 사용자들을 join 1회로 조회 (Follow → following N+1 제거) */
+    @Query("select u from Follow f join f.following u where f.follower.userId = :userId order by f.id")
+    List<User> findFollowingUsers(@Param("userId") Long userId);
 }

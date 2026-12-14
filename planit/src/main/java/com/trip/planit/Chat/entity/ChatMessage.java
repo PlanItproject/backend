@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 @Builder
 @Entity
 @Data
-@Table(name = "ChatMessage")
+@Table(name = "ChatMessage", indexes = @Index(name = "idx_msg_room_created", columnList = "chat_room_id, createdAt"))
 public class ChatMessage {
 
     @ManyToOne(fetch = FetchType.LAZY)

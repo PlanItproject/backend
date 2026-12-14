@@ -76,14 +76,19 @@ public class NotificationService {
                 .toList();
     }
 
-    public List<NotificationDto> getAllNotifications() {
-        return notificationRepository.findAll().stream()
+    @Transactional(readOnly = true)
+    public List<NotificationDto> getAllNotifications(Integer page, Integer size) {
+        List<NotificationEntity> list = (page == null || size == null)
+                ? notificationRepository.findAllWithUser()
+                : notificationRepository.findPageWithUser(org.springframework.data.domain.PageRequest.of(page, Math.min(size, 100))).getContent();
+        return list.stream()
                 .map(this::convertToDto)
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<NotificationDto> getNotificationsByType(NotificationType type) {
-        return notificationRepository.findByType(type).stream()
+        return notificationRepository.findByTypeWithUser(type).stream()
                 .map(this::convertToDto)
                 .toList();
     }
@@ -105,11 +110,12 @@ public class NotificationService {
                 .build();
     }
 
+    @Transactional(readOnly = true)
     public List<NotificationDto> getNotificationsByDate(LocalDate date) {
         LocalDateTime startOfDay = date.atStartOfDay();
         LocalDateTime endOfDay = date.plusDays(1).atStartOfDay();
 
-        return notificationRepository.findByCreatedAtBetween(startOfDay, endOfDay)
+        return notificationRepository.findByCreatedAtBetweenWithUser(startOfDay, endOfDay)
                 .stream()
                 .map(this::convertToDto)
                 .toList();

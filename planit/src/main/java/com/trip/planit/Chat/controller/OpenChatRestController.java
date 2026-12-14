@@ -120,8 +120,8 @@ public class OpenChatRestController {
    * 전체 방 목록은 user 정보 불필요
    */
   @GetMapping("/rooms/all")
-  public ResponseEntity<List<ChatRoom>> rooms() {
-    return ResponseEntity.ok(openChatService.listRooms());
+  public ResponseEntity<List<com.trip.planit.Chat.dto.OpenChatRoomSummary>> rooms() {
+    return ResponseEntity.ok(openChatService.listRoomSummaries());
   }
 
   /**
