@@ -151,7 +151,6 @@ public class OpenChatRestController {
                     .map(p -> ParticipantDto.builder()
                         .userId(p.getUser().getUserId())
                         .nickname(p.getNickname())
-                        .email(p.getUser().getEmail())
                         .joinedAt(p.getJoinedAt())
                         .build())
                     .collect(Collectors.toList())   // ← 여기

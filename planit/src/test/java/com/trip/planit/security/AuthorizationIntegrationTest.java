@@ -58,6 +58,7 @@ class AuthorizationIntegrationTest {
     @Autowired ChatRoomRepository chatRoomRepository;
     @Autowired ChatParticipantRepository participantRepository;
     @Autowired PasswordEncoder passwordEncoder;
+    @Autowired com.trip.planit.User.repository.EmailVerificationRepository emailVerificationRepository;
     @Autowired com.trip.planit.recommend.repository.DestinationRecommendationResultRepository recommendationRepository;
 
     @MockitoBean FirebaseMessaging firebaseMessaging; // 외부 FCM 호출 차단
@@ -70,6 +71,7 @@ class AuthorizationIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         recommendationRepository.deleteAll();
+        emailVerificationRepository.deleteAll();
         participantRepository.deleteAll();
         chatRoomRepository.deleteAll();
         savedPostRepository.deleteAll();
@@ -175,6 +177,35 @@ class AuthorizationIntegrationTest {
 
         mvc.perform(get("/travel/recommend/history").cookie(cookieB)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/travel/recommend/history").cookie(cookieA)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    @DisplayName("닉네임으로 사용자 ID 조회는 일반 사용자 403")
+    void nickname_lookup_admin_only() throws Exception {
+        mvc.perform(get("/notifications/nickname").param("nickname", "userA").cookie(cookieB)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("내 오픈채팅방 목록 응답에 다른 참가자의 이메일이 없음")
+    void my_rooms_no_email() throws Exception {
+        OpenChatRoom room = OpenChatRoom.builder().roomName("방").creatorId(a.getUserId()).build();
+        room.setCreatedAt(LocalDateTime.now());
+        room = chatRoomRepository.save(room);
+        participantRepository.save(ChatParticipant.builder().chatRoom(room).user(a).nickname("방장").joinedAt(LocalDateTime.now()).build());
+        participantRepository.save(ChatParticipant.builder().chatRoom(room).user(b).nickname("b").joinedAt(LocalDateTime.now()).build());
+
+        String body = mvc.perform(get("/openchat/rooms/my").cookie(cookieB)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("\"nickname\":\"방장\"").doesNotContain("a@test.com").doesNotContain("\"email\"");
+    }
+
+    @Test
+    @DisplayName("만료된 인증 코드는 500이 아니라 400")
+    void expired_code_is_400() throws Exception {
+        emailVerificationRepository.save(EmailVerification.builder().user(a).verificationCode(123456).verifiedEmail(false)
+                .createTime(LocalDateTime.now().minusMinutes(10)).expirationTime(LocalDateTime.now().minusMinutes(5)).build());
+        mvc.perform(post("/public/users/find/email/verify").param("email", "a@test.com").param("verificationCode", "123456"))
+                .andExpect(status().isBadRequest());
     }
 
     private User user(String email, String nickname) {

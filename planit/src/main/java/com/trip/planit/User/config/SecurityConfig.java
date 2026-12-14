@@ -58,6 +58,8 @@ public class SecurityConfig {
                         // 테스트 푸시 발송·전체 통계는 관리자 전용 (Role enum 이 ROLE_Admin 이라 hasRole("ADMIN") 은 매칭되지 않음)
                         .requestMatchers("/notifications/test-send/**").hasAuthority("ROLE_Admin")
                         .requestMatchers("/travel/recommend/statistics").hasAuthority("ROLE_Admin")
+                        // 닉네임 → 내부 userId 조회는 관리자(테스트 발송) 전용. 기존: 누구나 사용자 ID 수집 가능
+                        .requestMatchers("/notifications/nickname").hasAuthority("ROLE_Admin")
                         .requestMatchers("/admin/**").hasAuthority("ROLE_Admin")
                         .requestMatchers("/openchat/**", "/private/**").hasAnyRole("USER", "ADMIN") // ✅ 추가!
                         .requestMatchers("/user/**", "/chatrooms/**").hasAnyRole("USER", "ADMIN")

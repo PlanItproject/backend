@@ -78,6 +78,10 @@ public class OpenChatWebSocketController {
 
   @MessageMapping("/chat.enter")
   public void enter(@Payload EnterPayload payload, Principal principal) {
+    // 현재 참여자만 입장 알림(참가자 목록 브로드캐스트)을 일으킬 수 있음. 기존: 참여 여부 확인 없음
+    if (principal == null || !openChatService.isActiveParticipantByEmail(payload.roomId(), principal.getName())) {
+      throw new GeneralException(ErrorStatus.USER_NOT_IN_ROOM);
+    }
     simpMessagingTemplate.convertAndSend(
         "/topic/chatrooms/" + payload.roomId() + "/participants",
         openChatService.getNicknamesInRoom(payload.roomId())

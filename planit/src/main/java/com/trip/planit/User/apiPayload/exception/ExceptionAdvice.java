@@ -79,6 +79,18 @@ public class ExceptionAdvice extends ResponseEntityExceptionHandler {
     return handleExceptionInternalArgs(e, HttpHeaders.EMPTY, ErrorStatus.valueOf("_BAD_REQUEST"), request, errors);
   }
 
+  // 잘못된 요청 값(존재하지 않는 대상, 만료된 인증코드 등)은 400. 기존: 모두 500 으로 응답
+  @ExceptionHandler(IllegalArgumentException.class)
+  public ResponseEntity<Object> illegalArgument(IllegalArgumentException e, WebRequest request) {
+    return handleExceptionInternalFalse(e, ErrorStatus._BAD_REQUEST, HttpHeaders.EMPTY, HttpStatus.BAD_REQUEST, request, e.getMessage());
+  }
+
+  // 조회 대상 없음은 404. 기존: 500
+  @ExceptionHandler(jakarta.persistence.EntityNotFoundException.class)
+  public ResponseEntity<Object> entityNotFound(jakarta.persistence.EntityNotFoundException e, WebRequest request) {
+    return handleExceptionInternalFalse(e, ErrorStatus.NOT_FOUND_CUSTOM, HttpHeaders.EMPTY, HttpStatus.NOT_FOUND, request, e.getMessage());
+  }
+
   @ExceptionHandler
   public ResponseEntity<Object> exception(Exception e, WebRequest request){
     e.printStackTrace();
