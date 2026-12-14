@@ -124,8 +124,8 @@ public class PrivateChatService {
 
 
   /** 메시지 읽음 처리 */
-  public void markAsRead(Long messageId) {
-    msgRepo.findById(messageId).ifPresent(m -> {
+  public void markAsRead(Long messageId, Long readerId) {
+    msgRepo.findById(messageId).filter(m -> java.util.Objects.equals(m.getReceiverId(), readerId)).ifPresent(m -> {
       m.setRead(true);
       msgRepo.save(m);
     });

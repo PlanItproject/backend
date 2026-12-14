@@ -30,6 +30,11 @@ public class TravelLogicService {
         return resultRepository.findByUser(user);
     }
 
+    public List<com.trip.planit.recommend.dto.RecommendationHistoryDto> getHistoryByUserId(Long userId) {
+        return resultRepository.findByUser_UserId(userId).stream()
+                .map(com.trip.planit.recommend.dto.RecommendationHistoryDto::from).toList();
+    }
+
     // 전체 통계 조회
     public List<CityCountProjection> getRecommendationStatistics() {
         return resultRepository.getCityRecommendationStatistics();

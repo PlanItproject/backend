@@ -159,6 +159,18 @@ public class UserService {
             throw new BadRequestException("이미 사용 중인 닉네임 입니다!");
         }
 
+        // 이메일 가입은 인증 완료(verifiedEmail=true) 기록이 있어야 최종 가입 가능
+        // 기존: 인증 여부를 확인하지 않아 인증 코드 없이 /register/final 로 가입 완료 가능
+        if (tempUser.getPlatform() != Platform.GOOGLE) {
+            boolean verified = emailVerificationRepository.findTopByTemporaryUserId_EmailOrderByCreateTimeDesc(email)
+                    .map(com.trip.planit.User.entity.EmailVerification::isVerifiedEmail)
+                    .orElse(false);
+            if (!verified) {
+                throw new com.trip.planit.User.apiPayload.exception.GeneralException(
+                        com.trip.planit.User.apiPayload.code.status.ErrorStatus.EMAIL_NOT_VERIFIED);
+            }
+        }
+
         // email_verification 테이블에서 해당 임시 사용자와 관련된 모든 레코드를 먼저 삭제
         emailVerificationRepository.deleteByTemporaryUserId_Email(email);
 

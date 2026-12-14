@@ -16,6 +16,5 @@ import java.time.LocalDateTime;
 public class ParticipantDto {
   private Long userId;
   private String nickname;
-  private String email;
   private LocalDateTime joinedAt;
 }

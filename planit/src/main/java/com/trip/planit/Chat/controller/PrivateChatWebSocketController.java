@@ -56,6 +56,7 @@ public class PrivateChatWebSocketController {
     ChatMessage message = ChatMessage.builder()
         .chatRoom(room)
         .sender(sender.getEmail())
+        .senderId(sender.getUserId()) // 기존: 누락 → sender_id NOT NULL 위반으로 저장 실패
          .receiverId(receiver.getUserId()) // ← ID 기반 필드가 있다면 이걸로
         .type(MessageType.PRIVATE)
         .content(req.getContent())
@@ -83,8 +84,10 @@ public class PrivateChatWebSocketController {
   }
 
   @MessageMapping("/chat.markAsRead")
-  public void read(@Payload Long msgId) {
-    privateChatService.markAsRead(msgId);
+  public void read(@Payload Long msgId, Principal principal) {
+    Long me = userRepo.findByEmail(principal.getName())
+        .orElseThrow(() -> new GeneralException(ErrorStatus.USER_NOT_FOUND)).getUserId();
+    privateChatService.markAsRead(msgId, me); // 수신자 본인만 읽음 처리
   }
 
   @MessageMapping("/chat.leave")

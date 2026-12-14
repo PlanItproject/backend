@@ -66,6 +66,11 @@ public class OpenChatService {
     return room;
   }
   /** 방 목록 조회 */
+  @Transactional(readOnly = true)
+  public List<com.trip.planit.Chat.dto.OpenChatRoomSummary> listRoomSummaries() {
+    return openChatRoomRepository.findRoomSummaries();
+  }
+
   public List<ChatRoom> listRooms() {
     return chatRoomRepository.findByRoomType(RoomType.OPEN);
   }
@@ -90,10 +95,29 @@ public class OpenChatService {
     return chatParticipantRepository.save(p);
   }
 
-  /** 특정 방 내 특정 유저 참여 정보 */
+  /** 특정 방 내 특정 유저의 '현재' 참여 정보 (퇴장·강퇴된 참가자는 제외) */
   public ChatParticipant getParticipant(Long roomId, String userEmail) {
     return chatParticipantRepository.findByChatRoom_IdAndUser_Email(roomId, userEmail)
+        .filter(p -> p.getLeftAt() == null) // 기존: leftAt 미확인 → 강퇴된 사용자도 계속 메시지 전송 가능
         .orElseThrow(() -> new GeneralException(ErrorStatus.USER_NOT_IN_ROOM));
+  }
+
+  /** 현재 참여 중인 사용자인지 확인 (아니면 403) */
+  @Transactional(readOnly = true)
+  public void checkActiveParticipant(Long roomId, Long userId) {
+    if (!isActiveParticipant(roomId, userId)) {
+      throw new GeneralException(ErrorStatus.FORBIDDEN_RESOURCE);
+    }
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isActiveParticipant(Long roomId, Long userId) {
+    return chatParticipantRepository.existsByChatRoom_IdAndUser_UserIdAndLeftAtIsNull(roomId, userId);
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isActiveParticipantByEmail(Long roomId, String email) {
+    return chatParticipantRepository.existsByChatRoom_IdAndUser_EmailAndLeftAtIsNull(roomId, email);
   }
 
   /** 참가자 퇴장 처리 (leftAt 세팅) */
@@ -131,7 +155,8 @@ public class OpenChatService {
 
   /** 강퇴: 방장만 가능, 삭제 대신 leftAt 세팅 */
   @Transactional
-  public void kick(Long roomId, String targetNickname, Long requesterId) {
+  /** @return 강퇴된 사용자의 이메일 (구독 강제 해제에 사용) */
+  public String kick(Long roomId, String targetNickname, Long requesterId) {
     // 1) 방 조회 & 타입 체크
     ChatRoom room = getOpenChatRoomOrThrow(roomId);
 
@@ -150,6 +175,7 @@ public class OpenChatService {
     // DB 삭제 방식 ㄴㄴ
     target.setLeftAt(LocalDateTime.now());
     chatParticipantRepository.save(target);
+    return target.getUser().getEmail();
   }
 
   /** 내가 떠나지 않은(퇴장하지 않은) 방만 조회 */

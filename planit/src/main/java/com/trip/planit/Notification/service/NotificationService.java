@@ -55,9 +55,10 @@ public class NotificationService {
     }
 
     @Transactional
-    public void markNotificationAsRead(Long notificationId) {
+    public void markNotificationAsRead(Long notificationId, com.trip.planit.global.auth.AuthUser user) {
         NotificationEntity notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new NotificationException("Notification not found"));
+        user.checkOwner(notification.getUser().getUserId()); // 본인 알림만 (아니면 403)
         if (!notification.isRead()) {
             notification.setRead(true);
             notificationRepository.save(notification);
@@ -76,16 +77,22 @@ public class NotificationService {
                 .toList();
     }
 
-    public List<NotificationDto> getAllNotifications() {
-        return notificationRepository.findAll().stream()
-                .map(this::convertToDto)
-                .toList();
+    @Transactional(readOnly = true)
+    public List<NotificationDto> getMyNotifications(Long userId, Integer page, Integer size) {
+        List<NotificationEntity> list = (page == null || size == null)
+                ? notificationRepository.findAllByUserId(userId)
+                : notificationRepository.findPageByUserId(userId, org.springframework.data.domain.PageRequest.of(page, Math.min(size, 100))).getContent();
+        return list.stream().map(this::convertToDto).toList();
     }
 
-    public List<NotificationDto> getNotificationsByType(NotificationType type) {
-        return notificationRepository.findByType(type).stream()
-                .map(this::convertToDto)
-                .toList();
+    @Transactional(readOnly = true)
+    public List<NotificationDto> getMyUnreadNotifications(Long userId) {
+        return notificationRepository.findUnreadByUserId(userId).stream().map(this::convertToDto).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<NotificationDto> getMyNotificationsByType(Long userId, NotificationType type) {
+        return notificationRepository.findByUserIdAndType(userId, type).stream().map(this::convertToDto).toList();
     }
 
     public Long getUserIdByNickname(String nickname) {
@@ -105,13 +112,9 @@ public class NotificationService {
                 .build();
     }
 
-    public List<NotificationDto> getNotificationsByDate(LocalDate date) {
-        LocalDateTime startOfDay = date.atStartOfDay();
-        LocalDateTime endOfDay = date.plusDays(1).atStartOfDay();
-
-        return notificationRepository.findByCreatedAtBetween(startOfDay, endOfDay)
-                .stream()
-                .map(this::convertToDto)
-                .toList();
+    @Transactional(readOnly = true)
+    public List<NotificationDto> getMyNotificationsByDate(Long userId, LocalDate date) {
+        return notificationRepository.findByUserIdAndCreatedAtBetween(userId, date.atStartOfDay(), date.plusDays(1).atStartOfDay())
+                .stream().map(this::convertToDto).toList();
     }
 }

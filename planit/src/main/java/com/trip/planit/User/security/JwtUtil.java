@@ -2,20 +2,21 @@ package com.trip.planit.User.security;
 
 import com.trip.planit.User.entity.Role;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
-import io.jsonwebtoken.io.Decoders;            // Base64 디코딩용 추가
-import io.jsonwebtoken.security.Keys;         //HMAC 키 생성용 추가
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
-
-import javax.crypto.spec.SecretKeySpec;
 import java.security.Key;
-import java.util.Base64;
 import java.util.Date;
 
+@Slf4j
 @Component
 public class JwtUtil {
 
@@ -24,73 +25,56 @@ public class JwtUtil {
 
     private static final long EXPIRATION_TIME = 86400000; // 1일
 
-    // 서명키 생성
-    private Key getSigningKey() {
-        // 수정: Base64 디코딩을 io.jsonwebtoken.io.Decoders 사용으로 변경
-        byte[] keyBytes = Decoders.BASE64.decode(SECRET_KEY);
-        return Keys.hmacShaKeyFor(keyBytes);
+    // 서명 키와 파서는 불변이므로 기동 시 1회만 생성해 재사용 (요청마다 Base64 디코딩/파서 생성 제거)
+    private Key signingKey;
+    private JwtParser parser;
+
+    @PostConstruct
+    void init() {
+        this.signingKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET_KEY));
+        this.parser = Jwts.parserBuilder().setSigningKey(signingKey).build();
     }
 
     // 토큰 생성 (이메일과 역할을 포함)
     public String generateToken(String email, Role role) {
         Date now = new Date();
         Date expiration = new Date(now.getTime() + EXPIRATION_TIME);
-        System.out.println("Generating token. Current Time: " + now + ", Expiration Time: " + expiration);
-
         return Jwts.builder()
                 .setSubject(email)
-                .claim("role",role.name())
+                .claim("role", role.name())
                 .setIssuedAt(now)
                 .setExpiration(expiration)
-                .signWith(getSigningKey(), SignatureAlgorithm.HS512)
+                .signWith(signingKey, SignatureAlgorithm.HS512)
                 .compact();
+    }
+
+    /**
+     * 서명·만료를 한 번에 검증하고 클레임을 반환한다.
+     * 서명이 틀리거나 만료되었으면 JwtException 을 던진다.
+     */
+    public Claims parseClaims(String token) {
+        return parser.parseClaimsJws(token.replace("Bearer ", "")).getBody();
     }
 
     // 이메일 추출
     public String extractEmail(String token) {
-        String email = extractAllClaims(token).getSubject();
-        System.out.println("Extracted Login ID from token: " + email);
-        return email;
-    }
-
-    // 토큰에서 모든 클레임 추출 (Bearer 접두어 제거 포함)
-    private Claims extractAllClaims(String token) {
-        token = token.replace("Bearer ", "");
-        return Jwts.parserBuilder()
-                .setSigningKey(getSigningKey())
-                .build()
-                .parseClaimsJws(token)
-                .getBody();
+        return parseClaims(token).getSubject();
     }
 
     // 토큰에서 역할 추출 (생성 시 "role" 클레임으로 저장한 값 사용)
     public Role extractUserRole(String token) {
-        Claims claims = extractAllClaims(token);
-        String roleFromToken = (String) claims.get("role"); // 예: "ROLE_USER"
-        System.out.println("Extracted Role from token: " + roleFromToken);
-        return Role.valueOf(roleFromToken);
+        return Role.valueOf((String) parseClaims(token).get("role"));
     }
 
     // 토큰 유효성 확인 (이메일 일치 및 만료 여부)
     public Boolean validateToken(String token, UserDetails userDetails) {
-        final String username = extractEmail(token);
-        boolean isValid = username.equals(userDetails.getUsername()) && !isTokenExpired(token);
-        System.out.println("Validating token for username: " + username + ". Token is valid: " + isValid);
-        return isValid;
-    }
-
-    // 토큰 만료 여부 확인
-    private Boolean isTokenExpired(String token) {
-        final Date expiration = extractAllClaims(token).getExpiration();
-        boolean isExpired = expiration.before(new Date());
-        System.out.println("Token expiration time: " + expiration + ". Is token expired: " + isExpired);
-        return isExpired;
+        Claims claims = parseClaims(token);
+        return claims.getSubject().equals(userDetails.getUsername())
+                && claims.getExpiration().after(new Date());
     }
 
     // 토큰 만료 시간 반환
     public Date getExpirationDateFromToken(String token) {
-        Date expiration = extractAllClaims(token).getExpiration();
-        System.out.println("Extracted expiration date from token: " + expiration);
-        return expiration;
+        return parseClaims(token).getExpiration();
     }
 }

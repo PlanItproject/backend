@@ -8,7 +8,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @NoArgsConstructor // 기본 생성자 (추가)
 @AllArgsConstructor // 모든 파라미터를 포함한 생성자 (Optional)
@@ -28,30 +27,25 @@ public class PostDto {
     private LocalDateTime createdAt; // 작성 시간 추가
     private String author; // 사용자의 닉네임 저장
 
-
-
-
     public Post toEntity(List<String> imageUrls) {
         Post post = Post.builder()
                 .title(this.title)
                 .content(this.content)
+                .category(this.category)
+                .locationName(this.locationName)
+                .latitude(this.latitude)
+                .longitude(this.longitude)
                 .build();
 
         if (imageUrls != null) {
             for (String imageUrl : imageUrls) {
-                Image image = Image.builder()
-                        .imageUrl(imageUrl)
-                        .post(post)
-                        .build();
-                post.addImage(image);
+                post.addImage(Image.builder().imageUrl(imageUrl).build());
             }
         }
-
         return post;
     }
 
-
-    // Entity -> DTO 변환
+    // Entity -> DTO 변환 (작성자 닉네임/작성시간 포함)
     public static PostDto fromEntity(Post post) {
         PostDto dto = new PostDto();
         dto.setId(post.getId());
@@ -61,13 +55,9 @@ public class PostDto {
         dto.setLocationName(post.getLocationName());
         dto.setLatitude(post.getLatitude());
         dto.setLongitude(post.getLongitude());
-
-        // Post 엔티티에 연결된 이미지 리스트를 DTO로 변환
-        List<String> imageUrls = post.getImages().stream()
-                .map(Image::getImageUrl) // Image 엔티티에서 URL만 추출
-                .collect(Collectors.toList());
-        dto.setImageUrls(imageUrls); // DTO에 이미지 URLs 추가
-
+        dto.setCreatedAt(post.getCreatedAt());
+        dto.setAuthor(post.getAuthor() != null ? post.getAuthor().getNickname() : null);
+        dto.setImageUrls(post.getImages().stream().map(Image::getImageUrl).toList());
         return dto;
     }
 }

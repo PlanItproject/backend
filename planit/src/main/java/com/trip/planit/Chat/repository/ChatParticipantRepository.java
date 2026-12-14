@@ -27,5 +27,9 @@ public interface ChatParticipantRepository extends JpaRepository<ChatParticipant
 
   boolean existsByChatRoom_IdAndLeftAtIsNull(Long roomId);
 
+  boolean existsByChatRoom_IdAndUser_UserIdAndLeftAtIsNull(Long roomId, Long userId);
+
+  boolean existsByChatRoom_IdAndUser_EmailAndLeftAtIsNull(Long roomId, String email);
+
 
 }

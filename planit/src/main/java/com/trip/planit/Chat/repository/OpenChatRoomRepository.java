@@ -31,4 +31,14 @@ public interface OpenChatRoomRepository extends JpaRepository<OpenChatRoom, Long
    * 방 이름으로 단일 방 조회
    */
   Optional<OpenChatRoom> findByRoomName(String roomName);
+
+  /** 방 목록 + 현재 참가자 수를 집계 쿼리 1회로 조회 */
+  @Query("""
+    SELECT new com.trip.planit.Chat.dto.OpenChatRoomSummary(r.id, r.roomName, r.creatorId, r.createdAt, COUNT(p))
+      FROM OpenChatRoom r
+      LEFT JOIN r.participants p ON p.leftAt IS NULL
+     GROUP BY r.id, r.roomName, r.creatorId, r.createdAt
+     ORDER BY r.id
+  """)
+  List<com.trip.planit.Chat.dto.OpenChatRoomSummary> findRoomSummaries();
 }

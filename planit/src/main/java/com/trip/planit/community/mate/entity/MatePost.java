@@ -36,7 +36,7 @@ public class MatePost {
     @Enumerated(EnumType.STRING)
     private RecruitmentStatus status; // 모집 상태 (OPEN, CLOSED)
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "author_id")
     private User author; // 작성자 정보
 

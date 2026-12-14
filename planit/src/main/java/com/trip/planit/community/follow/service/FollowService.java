@@ -54,4 +54,11 @@ public class FollowService {
     }
 
 
+
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public List<com.trip.planit.community.follow.dto.FollowUserDto> getFollowingUsers(Long userId) {
+        return followRepository.findFollowingUsers(userId).stream()
+                .map(com.trip.planit.community.follow.dto.FollowUserDto::from)
+                .toList();
+    }
 }

@@ -3,8 +3,9 @@ package com.trip.planit.community.mate.controller;
 import com.trip.planit.community.mate.dto.MatePostRequestDTO;
 import com.trip.planit.community.mate.dto.MatePostResponseDTO;
 import com.trip.planit.community.mate.service.MateService;
+import com.trip.planit.global.auth.AuthUser;
+import com.trip.planit.global.auth.LoginUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,9 +28,9 @@ public class MateController {
 
     @PostMapping("/create")
     public MatePostResponseDTO createMatePost(
-            @AuthenticationPrincipal(expression = "name") String username,
+            @LoginUser AuthUser user,
             @RequestBody @Valid MatePostRequestDTO dto) {
-        return postService.createPost(username, dto);
+        return postService.createPost(user.id(), dto);
     }
 
     // 특정 여행 메이트 게시글 조회 API
@@ -42,26 +43,27 @@ public class MateController {
     // 여행 메이트 게시글 전체 조회 API
 
     @GetMapping("/all")
-    public List<MatePostResponseDTO> getAllMatePosts() {
-        return postService.getAllPosts();
+    public List<MatePostResponseDTO> getAllMatePosts(@RequestParam(required = false) Integer page,
+                                                     @RequestParam(required = false) Integer size) {
+        return postService.getAllPosts(page, size);
     }
 
     // 여행 메이트 게시글 수정 API
 
     @PutMapping("/{id}")
     public MatePostResponseDTO updateMatePost(
-            @AuthenticationPrincipal(expression = "name") String username,
+            @LoginUser AuthUser user,
             @PathVariable Long id,
             @RequestBody @Valid MatePostRequestDTO dto) {
-        return postService.updatePost(username, id, dto);
+        return postService.updatePost(user.id(), id, dto);
     }
 
     // 여행 메이트 게시글 삭제 API
 
     @DeleteMapping("/{id}")
     public void deleteMatePost(
-            @AuthenticationPrincipal(expression = "name") String username,
+            @LoginUser AuthUser user,
             @PathVariable Long id) {
-        postService.deletePost(username, id);
+        postService.deletePost(user.id(), id);
     }
 }

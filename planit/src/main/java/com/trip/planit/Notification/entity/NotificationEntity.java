@@ -13,6 +13,11 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@Table(indexes = {
+        @Index(name = "idx_noti_user_read", columnList = "user_id, is_read"),
+        @Index(name = "idx_noti_type", columnList = "type"),
+        @Index(name = "idx_noti_created_at", columnList = "created_at")
+})
 public class NotificationEntity {
 
     @Id

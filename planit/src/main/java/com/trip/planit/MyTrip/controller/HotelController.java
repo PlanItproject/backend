@@ -34,6 +34,7 @@ public class HotelController {
     @PostMapping("/hotels")
     @Operation(summary = "호텔 정보 저장")
     public HotelEntity saveHotel(@RequestBody HotelEntity hotel) {
+        hotel.setId(null); // 요청 본문의 id 무시: 기존에는 id 를 지정해 남이 저장한 레코드를 덮어쓸 수 있었음
         return hotelService.save(hotel);
     }
 }

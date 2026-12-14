@@ -14,6 +14,10 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@Table(indexes = {
+        @Index(name = "idx_post_created_at", columnList = "created_at"),
+        @Index(name = "idx_post_author_created", columnList = "author_id, created_at")
+})
 public class Post {
 
     @Id
@@ -36,7 +40,7 @@ public class Post {
         this.createdAt = LocalDateTime.now();
     }
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY) // EAGER 기본값 → 목록 조회 시 작성자 N+1 발생하던 문제 해결
     @JoinColumn(name = "author_id") // 외래 키 매핑: User 테이블의 user_id
     private User author; // 작성자를 User 객체로 매핑
 
@@ -45,6 +49,7 @@ public class Post {
     // private String imageUrl;
 
     // 다중 이미지를 관리하기 위해 Image 엔티티와 1:N 관계 설정
+    @Builder.Default // @Builder 사용 시 초기값이 무시되어 images=null → 이미지 첨부 시 NPE 나던 문제 해결
     @OneToMany(mappedBy = "post", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Image> images = new ArrayList<>();
 

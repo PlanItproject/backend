@@ -21,6 +21,8 @@ public class OpenChatWebSocketController {
 
   private final SimpMessagingTemplate simpMessagingTemplate;
   private final OpenChatService openChatService;
+  @Autowired
+  private com.trip.planit.Chat.security.ChatSubscriptionManager chatSubscriptionManager;
 
   @Autowired
   public OpenChatWebSocketController(SimpMessagingTemplate messagingTemplate, OpenChatService openChatService) {
@@ -76,6 +78,10 @@ public class OpenChatWebSocketController {
 
   @MessageMapping("/chat.enter")
   public void enter(@Payload EnterPayload payload, Principal principal) {
+    // 현재 참여자만 입장 알림(참가자 목록 브로드캐스트)을 일으킬 수 있음. 기존: 참여 여부 확인 없음
+    if (principal == null || !openChatService.isActiveParticipantByEmail(payload.roomId(), principal.getName())) {
+      throw new GeneralException(ErrorStatus.USER_NOT_IN_ROOM);
+    }
     simpMessagingTemplate.convertAndSend(
         "/topic/chatrooms/" + payload.roomId() + "/participants",
         openChatService.getNicknamesInRoom(payload.roomId())
@@ -126,11 +132,12 @@ public class OpenChatWebSocketController {
         payload.roomId(), principal.getName());
 
     // 2) 강퇴 처리
-    openChatService.kick(
+    String kickedEmail = openChatService.kick(
         payload.roomId(),
         payload.targetNickname(),
         requester.getUser().getUserId()
     );
+    chatSubscriptionManager.unsubscribeFromRoom(kickedEmail, payload.roomId());
 
     // 3) 시스템 메시지 생성 (senderId 추가) + 저장
     ChatMessage sys = openChatService.buildSystemMessage(

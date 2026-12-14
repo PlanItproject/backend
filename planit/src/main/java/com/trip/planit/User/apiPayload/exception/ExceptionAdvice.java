@@ -79,9 +79,32 @@ public class ExceptionAdvice extends ResponseEntityExceptionHandler {
     return handleExceptionInternalArgs(e, HttpHeaders.EMPTY, ErrorStatus.valueOf("_BAD_REQUEST"), request, errors);
   }
 
+  // 잘못된 요청 값(존재하지 않는 대상, 만료된 인증코드 등)은 400. 기존: 모두 500 으로 응답
+  @ExceptionHandler(IllegalArgumentException.class)
+  public ResponseEntity<Object> illegalArgument(IllegalArgumentException e, WebRequest request) {
+    return handleExceptionInternalFalse(e, ErrorStatus._BAD_REQUEST, HttpHeaders.EMPTY, HttpStatus.BAD_REQUEST, request, e.getMessage());
+  }
+
+  // 조회 대상 없음은 404. 기존: 500
+  @ExceptionHandler(jakarta.persistence.EntityNotFoundException.class)
+  public ResponseEntity<Object> entityNotFound(jakarta.persistence.EntityNotFoundException e, WebRequest request) {
+    return handleExceptionInternalFalse(e, ErrorStatus.NOT_FOUND_CUSTOM, HttpHeaders.EMPTY, HttpStatus.NOT_FOUND, request, e.getMessage());
+  }
+
   @ExceptionHandler
   public ResponseEntity<Object> exception(Exception e, WebRequest request){
-    e.printStackTrace();
+    // @ResponseStatus 가 붙은 예외(BadRequestException 400, NotFoundException 404, UnauthorizedException 401 등)는
+    // 그 상태 코드를 따른다. 기존: 이 핸들러가 모든 예외를 500 으로 덮어써 어노테이션이 무시됐음
+    org.springframework.web.bind.annotation.ResponseStatus rs = org.springframework.core.annotation.AnnotatedElementUtils
+        .findMergedAnnotation(e.getClass(), org.springframework.web.bind.annotation.ResponseStatus.class);
+    if (rs != null && rs.code() != HttpStatus.INTERNAL_SERVER_ERROR) {
+      HttpStatus st = rs.code();
+      ErrorStatus es = st == HttpStatus.NOT_FOUND ? ErrorStatus.NOT_FOUND_CUSTOM
+          : st == HttpStatus.UNAUTHORIZED ? ErrorStatus._UNAUTHORIZED
+          : st == HttpStatus.FORBIDDEN ? ErrorStatus._FORBIDDEN : ErrorStatus._BAD_REQUEST;
+      return handleExceptionInternalFalse(e, es, HttpHeaders.EMPTY, st, request, e.getMessage());
+    }
+    log.error("Unhandled exception", e);
     return handleExceptionInternalFalse(e, ErrorStatus._INTERNAL_SERVER_ERROR, HttpHeaders.EMPTY, ErrorStatus._INTERNAL_SERVER_ERROR.getHttpStatus(), request, e.getMessage());
   }
 
