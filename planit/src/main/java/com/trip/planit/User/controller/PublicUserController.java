@@ -11,6 +11,7 @@ import com.trip.planit.User.repository.TemporaryUserRepository;
 import com.trip.planit.User.repository.UserRepository;
 import com.trip.planit.User.security.JwtService;
 import com.trip.planit.User.service.EmailService;
+import com.trip.planit.User.service.PasswordResetTokenService;
 import com.trip.planit.User.service.UserService;
 import com.trip.planit.User.entity.*;
 import com.trip.planit.User.config.exception.BadRequestException;
@@ -47,17 +48,20 @@ public class PublicUserController {
     private final TemporaryUserRepository temporaryUserRepository;
     private final UserRepository userRepository;
     private final JwtService jwtService;
+    private final PasswordResetTokenService passwordResetTokenService;
 
     @Autowired
     public PublicUserController(UserService userService, EmailService emailService,
                                 PasswordEncoder passwordEncoder, TemporaryUserRepository temporaryUserRepository
-            , JwtService jwtService, UserRepository userRepository) {
+            , JwtService jwtService, UserRepository userRepository,
+                                PasswordResetTokenService passwordResetTokenService) {
         this.userService = userService;
         this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
         this.temporaryUserRepository = temporaryUserRepository;
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.passwordResetTokenService = passwordResetTokenService;
     }
 
     private static final int MAX_ATTEMPTS = 5;
@@ -295,25 +299,32 @@ public class PublicUserController {
             throw new GeneralException(ErrorStatus.BAD_REQUEST_CUSTOM);
         }
 
-        // 인증 성공: 실패 횟수 초기화, 이메일 인증 여부 및 인증 시간 업데이트
+        // 인증 성공: 실패 횟수 초기화 후, 비밀번호 재설정에 쓸 1회용 토큰 발급 (10분 유효)
         user.setFailedAttempts(0);
         userRepository.save(user);
 
-        return ResponseEntity.ok(ApiResponse.onSuccess("Email verification completed. You may now reset your password."));
+        String resetToken = passwordResetTokenService.issue(email);
+        return ResponseEntity.ok(ApiResponse.onSuccess(resetToken));
     }
 
     // 비밀번호 찾기 - 비밀번호 재설정 (인증 완료 후)
+    // 기존: 이메일만으로 누구나 타인의 비밀번호를 변경할 수 있었음 (인증 여부 미확인)
+    // 변경: 이메일 인증 성공 시 발급한 1회용 토큰을 검증·폐기한 뒤에만 변경
     @PostMapping("/find/password/reset")
-    @Operation(summary = "비밀번호 찾기 - 비밀번호 재설정", description = "이메일 인증 완료 후 새로운 비밀번호로 변경합니다.")
-    public ResponseEntity<ApiResponse<String>> resetPassword(@RequestParam String email, @RequestParam String newPassword) {
-        // 사용자(User) 조회
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new BadRequestException("User not found for email: " + email));
+    @Operation(summary = "비밀번호 찾기 - 비밀번호 재설정",
+            description = "이메일 인증(/find/email/verify) 성공 시 받은 resetToken 과 함께 새 비밀번호로 변경합니다. 토큰은 10분간 1회만 유효합니다.")
+    public ResponseEntity<ApiResponse<String>> resetPassword(@RequestParam String email,
+                                                             @RequestParam String newPassword,
+                                                             @RequestParam String resetToken) {
+        String verifiedEmail = passwordResetTokenService.consume(resetToken)
+                .orElseThrow(() -> new GeneralException(ErrorStatus.UNAUTHORIZED_CUSTOM));
+        if (!verifiedEmail.equalsIgnoreCase(email)) {
+            throw new GeneralException(ErrorStatus.UNAUTHORIZED_CUSTOM);
+        }
 
-        // 새로운 비밀번호 암호화 후 업데이트
-        String encodedPassword = passwordEncoder.encode(newPassword);
-        user.setPassword(encodedPassword);
-
+        User user = userRepository.findByEmail(verifiedEmail)
+                .orElseThrow(() -> new GeneralException(ErrorStatus.USER_NOT_FOUND));
+        user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
 
         return ResponseEntity.ok(ApiResponse.onSuccess("Password reset successfully."));

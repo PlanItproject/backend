@@ -223,8 +223,11 @@ public class EmailService {
     }
 
     // 랜덤 인증 코드 생성
+    // 4자리 java.util.Random → 6자리 SecureRandom (예측 불가능한 난수, 경우의 수 9천 → 90만)
+    private static final java.security.SecureRandom SECURE_RANDOM = new java.security.SecureRandom();
+
     public int generateVerificationCode() {
-        return 1000 + new Random().nextInt(9000); // 4자리 숫자 생성
+        return 100000 + SECURE_RANDOM.nextInt(900000);
     }
 
     private static final int MAX_ATTEMPTS = 5;
