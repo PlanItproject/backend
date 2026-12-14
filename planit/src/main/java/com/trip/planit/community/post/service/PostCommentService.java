@@ -10,6 +10,8 @@ import com.trip.planit.community.post.entity.Post;
 import com.trip.planit.community.post.entity.PostComment;
 import com.trip.planit.community.post.repository.PostCommentRepository;
 import com.trip.planit.community.post.repository.PostRepository;
+import com.trip.planit.User.apiPayload.code.status.ErrorStatus;
+import com.trip.planit.User.apiPayload.exception.GeneralException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,7 +68,7 @@ public class PostCommentService {
         PostComment comment = findCommentById(commentId);
         User author = comment.getAuthor();
         if (!Objects.equals(author.getUserId(), userId)) {
-            throw new IllegalStateException("댓글 수정 권한이 없습니다.");
+            throw new GeneralException(ErrorStatus.FORBIDDEN_RESOURCE);
         }
         comment.updateContent(requestDTO.getContent());
 
@@ -84,7 +86,7 @@ public class PostCommentService {
     public void deleteComment(Long userId, Long commentId) {
         PostComment comment = findCommentById(commentId);
         if (!Objects.equals(comment.getAuthor().getUserId(), userId)) {
-            throw new IllegalStateException("댓글 삭제 권한이 없습니다.");
+            throw new GeneralException(ErrorStatus.FORBIDDEN_RESOURCE);
         }
         commentRepository.delete(comment);
     }

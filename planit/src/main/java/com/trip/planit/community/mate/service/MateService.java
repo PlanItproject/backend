@@ -6,6 +6,8 @@ import com.trip.planit.community.mate.entity.MatePost;
 import com.trip.planit.community.mate.repository.MateRepository;
 import com.trip.planit.User.entity.User;
 import com.trip.planit.User.repository.UserRepository;
+import com.trip.planit.User.apiPayload.code.status.ErrorStatus;
+import com.trip.planit.User.apiPayload.exception.GeneralException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,7 +73,7 @@ public class MateService {
 
         // 수정 권한 확인 (작성자만 수정 가능)
         if (post.getAuthor() == null || !Objects.equals(post.getAuthor().getUserId(), userId)) {
-            throw new IllegalStateException("현재 사용자는 해당 게시글을 수정할 권한이 없습니다.");
+            throw new GeneralException(ErrorStatus.FORBIDDEN_RESOURCE);
         }
 
         // 게시글 내용 수정
@@ -98,7 +100,7 @@ public class MateService {
 
         // 삭제 권한 확인 (작성자만 삭제 가능)
         if (post.getAuthor() == null || !Objects.equals(post.getAuthor().getUserId(), userId)) {
-            throw new IllegalStateException("현재 사용자는 해당 게시글을 삭제할 권한이 없습니다.");
+            throw new GeneralException(ErrorStatus.FORBIDDEN_RESOURCE);
         }
 
         postRepository.delete(post);

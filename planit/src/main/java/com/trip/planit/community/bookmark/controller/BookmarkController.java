@@ -1,7 +1,9 @@
 package com.trip.planit.community.bookmark.controller;
 
-import com.trip.planit.community.bookmark.entity.SavedPost;
+import com.trip.planit.community.bookmark.dto.BookmarkDto;
 import com.trip.planit.community.bookmark.service.BookmarkService;
+import com.trip.planit.global.auth.AuthUser;
+import com.trip.planit.global.auth.LoginUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,24 +17,24 @@ public class BookmarkController {
 
     private final BookmarkService bookmarkService;
 
-    // 1. 저장된 북마크 조회
+    // 내 북마크 조회. 기존 호환용 username(userId) 파라미터가 본인과 다르면 403
     @GetMapping
-    public List<SavedPost> getBookmarks(@RequestParam String username) {
-        return bookmarkService.getSavedPosts(username);
+    public List<BookmarkDto> getBookmarks(@RequestParam(required = false) String username, @LoginUser AuthUser user) {
+        if (username != null) {
+            Long requested;
+            try {
+                requested = Long.valueOf(username);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("유효하지 않은 유저 ID입니다.");
+            }
+            user.checkOwner(requested);
+        }
+        return bookmarkService.getSavedPosts(user.id());
     }
 
-//    // 2. 북마크 추가 (Post or MatePost)
-//    @PostMapping
-//    public String addBookmark(
-//            @RequestParam String username,
-//            @RequestParam Long postId,
-//            @RequestParam boolean isMatePost) {
-//        return bookmarkService.addBookmark(username, postId, isMatePost);
-//    }
-
-    // 3. 북마크 삭제
+    // 북마크 삭제: 본인 것만 (아니면 403)
     @DeleteMapping("/{savedPostId}")
-    public String removeBookmark(@PathVariable Long savedPostId) {
-        return bookmarkService.removeBookmark(savedPostId);
+    public String removeBookmark(@PathVariable Long savedPostId, @LoginUser AuthUser user) {
+        return bookmarkService.removeBookmark(savedPostId, user);
     }
 }

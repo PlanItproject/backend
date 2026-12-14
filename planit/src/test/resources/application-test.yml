@@ -1,0 +1,39 @@
+# 인가 통합 테스트 전용 설정: 외부 의존성(RDS, SMTP, S3, FCM) 없이 H2 인메모리 DB로 실행
+spring:
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:planit;MODE=MySQL;NON_KEYWORDS=USER,VALUE;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+  mail:
+    password: test
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+jwt:
+  secret: dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtMTIzNDU2Nzg5MA==
+google:
+  api:
+    key: test
+aws:
+  s3:
+    accessKey: test
+    secretKey: test
+    region: ap-northeast-2
+    bucketName: test
+amadeus:
+  clientId: test
+  clientSecret: test
+logging:
+  level:
+    org.springframework.web: WARN
+    com.trip.planit: WARN

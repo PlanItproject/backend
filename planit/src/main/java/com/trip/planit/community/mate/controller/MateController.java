@@ -3,9 +3,9 @@ package com.trip.planit.community.mate.controller;
 import com.trip.planit.community.mate.dto.MatePostRequestDTO;
 import com.trip.planit.community.mate.dto.MatePostResponseDTO;
 import com.trip.planit.community.mate.service.MateService;
-import com.trip.planit.User.security.CustomUserDetails;
+import com.trip.planit.global.auth.AuthUser;
+import com.trip.planit.global.auth.LoginUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -28,9 +28,9 @@ public class MateController {
 
     @PostMapping("/create")
     public MatePostResponseDTO createMatePost(
-            @AuthenticationPrincipal CustomUserDetails principal,
+            @LoginUser AuthUser user,
             @RequestBody @Valid MatePostRequestDTO dto) {
-        return postService.createPost(principal.getUserId(), dto);
+        return postService.createPost(user.id(), dto);
     }
 
     // 특정 여행 메이트 게시글 조회 API
@@ -52,18 +52,18 @@ public class MateController {
 
     @PutMapping("/{id}")
     public MatePostResponseDTO updateMatePost(
-            @AuthenticationPrincipal CustomUserDetails principal,
+            @LoginUser AuthUser user,
             @PathVariable Long id,
             @RequestBody @Valid MatePostRequestDTO dto) {
-        return postService.updatePost(principal.getUserId(), id, dto);
+        return postService.updatePost(user.id(), id, dto);
     }
 
     // 여행 메이트 게시글 삭제 API
 
     @DeleteMapping("/{id}")
     public void deleteMatePost(
-            @AuthenticationPrincipal CustomUserDetails principal,
+            @LoginUser AuthUser user,
             @PathVariable Long id) {
-        postService.deletePost(principal.getUserId(), id);
+        postService.deletePost(user.id(), id);
     }
 }

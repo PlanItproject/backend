@@ -21,6 +21,8 @@ public class OpenChatWebSocketController {
 
   private final SimpMessagingTemplate simpMessagingTemplate;
   private final OpenChatService openChatService;
+  @Autowired
+  private com.trip.planit.Chat.security.ChatSubscriptionManager chatSubscriptionManager;
 
   @Autowired
   public OpenChatWebSocketController(SimpMessagingTemplate messagingTemplate, OpenChatService openChatService) {
@@ -126,11 +128,12 @@ public class OpenChatWebSocketController {
         payload.roomId(), principal.getName());
 
     // 2) 강퇴 처리
-    openChatService.kick(
+    String kickedEmail = openChatService.kick(
         payload.roomId(),
         payload.targetNickname(),
         requester.getUser().getUserId()
     );
+    chatSubscriptionManager.unsubscribeFromRoom(kickedEmail, payload.roomId());
 
     // 3) 시스템 메시지 생성 (senderId 추가) + 저장
     ChatMessage sys = openChatService.buildSystemMessage(

@@ -10,6 +10,8 @@ public interface DestinationRecommendationResultRepository extends JpaRepository
 
     List<DestinationRecommendationResult> findByUser(User user);
 
+    List<DestinationRecommendationResult> findByUser_UserId(Long userId);
+
     @Query("SELECT r.recommendedCity AS city, COUNT(r) AS count " +
             "FROM DestinationRecommendationResult r " +
             "GROUP BY r.recommendedCity " +

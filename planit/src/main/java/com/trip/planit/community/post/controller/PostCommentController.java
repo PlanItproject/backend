@@ -3,9 +3,9 @@ package com.trip.planit.community.post.controller;
 import com.trip.planit.community.post.dto.PostCommentRequestDTO;
 import com.trip.planit.community.post.dto.PostCommentResponseDTO;
 import com.trip.planit.community.post.service.PostCommentService;
-import com.trip.planit.User.security.CustomUserDetails;
+import com.trip.planit.global.auth.AuthUser;
+import com.trip.planit.global.auth.LoginUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
@@ -24,10 +24,10 @@ public class PostCommentController {
 
     @PostMapping("/{postId}")
     public PostCommentResponseDTO createComment(
-            @AuthenticationPrincipal CustomUserDetails principal,
+            @LoginUser AuthUser user,
             @PathVariable Long postId,
             @RequestBody @Valid PostCommentRequestDTO requestDTO) {
-        return commentService.createComment(principal.getUserId(), postId, requestDTO);
+        return commentService.createComment(user.id(), postId, requestDTO);
     }
 
     // 특정 게시글의 댓글 리스트 조회 API
@@ -41,18 +41,18 @@ public class PostCommentController {
 
     @PutMapping("/{commentId}")
     public PostCommentResponseDTO updateComment(
-            @AuthenticationPrincipal CustomUserDetails principal,
+            @LoginUser AuthUser user,
             @PathVariable Long commentId,
             @RequestBody @Valid PostCommentRequestDTO requestDTO) {
-        return commentService.updateComment(principal.getUserId(), commentId, requestDTO);
+        return commentService.updateComment(user.id(), commentId, requestDTO);
     }
 
     // 댓글 삭제 API
 
     @DeleteMapping("/{commentId}")
     public void deleteComment(
-            @AuthenticationPrincipal CustomUserDetails principal,
+            @LoginUser AuthUser user,
             @PathVariable Long commentId) {
-        commentService.deleteComment(principal.getUserId(), commentId);
+        commentService.deleteComment(user.id(), commentId);
     }
 }

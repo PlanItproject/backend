@@ -1,6 +1,7 @@
 package com.trip.planit.community.post.service;
 
 import com.trip.planit.User.entity.User;
+import com.trip.planit.global.auth.AuthUser;
 import com.trip.planit.User.repository.UserRepository;
 import com.trip.planit.community.post.dto.PostDto;
 import com.trip.planit.community.post.entity.Image;
@@ -75,9 +76,10 @@ public class PostService {
     }
 
     @Transactional
-    public Post updatePost(Long id, PostDto postDto) {
-        Post post = postRepository.findById(id)
+    public Post updatePost(Long id, PostDto postDto, AuthUser user) {
+        Post post = postRepository.findByIdWithAuthor(id)
                 .orElseThrow(() -> new EntityNotFoundException("해당 게시글을 찾을 수 없습니다."));
+        user.checkOwner(post.getAuthor() != null ? post.getAuthor().getUserId() : null); // 작성자만 수정 (아니면 403)
 
         post.setTitle(postDto.getTitle());
         post.setContent(postDto.getContent());
@@ -98,11 +100,11 @@ public class PostService {
 
     // 게시글 삭제
     @Transactional
-    public void deletePost(Long id) {
-        if (!postRepository.existsById(id)) {
-            throw new EntityNotFoundException("해당 게시글이 존재하지 않아 삭제할 수 없습니다.");
-        }
-        postRepository.deleteById(id);
+    public void deletePost(Long id, AuthUser user) {
+        Post post = postRepository.findByIdWithAuthor(id)
+                .orElseThrow(() -> new EntityNotFoundException("해당 게시글이 존재하지 않아 삭제할 수 없습니다."));
+        user.checkOwner(post.getAuthor() != null ? post.getAuthor().getUserId() : null); // 작성자만 삭제 (아니면 403)
+        postRepository.delete(post);
     }
 
     /**

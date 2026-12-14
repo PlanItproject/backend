@@ -15,6 +15,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         // 엔드포인트 등록, SockJS fallback 활성화
+        // SPA 포워딩 컨트롤러(/**/{path})보다 먼저 매칭되도록 우선순위 지정.
+        // 기존: /ws/info, /ws/{server}/{session}/websocket 이 index.html 로 포워딩되어 WebSocket 연결 자체가 불가능
+        registry.setOrder(org.springframework.core.Ordered.HIGHEST_PRECEDENCE);
         registry.addEndpoint("/ws")
             .setAllowedOriginPatterns("*")
 //                .setAllowedOriginPatterns("http://localhost:63342", "http://localhost:5173", "http://54.206.71.88:9090/")

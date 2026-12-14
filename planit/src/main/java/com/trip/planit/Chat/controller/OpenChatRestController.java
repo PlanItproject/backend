@@ -1,5 +1,8 @@
 package com.trip.planit.Chat.controller;
 
+import com.trip.planit.global.auth.AuthUser;
+import com.trip.planit.global.auth.LoginUser;
+
 import com.trip.planit.Chat.dto.ChatMessageDTO;
 import com.trip.planit.Chat.dto.ChatMessageResponse;
 import com.trip.planit.Chat.dto.OpenChatRoomResponse;
@@ -31,6 +34,8 @@ public class OpenChatRestController {
   private final OpenChatService openChatService;
   private final UserService userService;
   SimpMessagingTemplate simpMessagingTemplate;
+  @Autowired
+  private com.trip.planit.Chat.security.ChatSubscriptionManager chatSubscriptionManager;
 
   @Autowired
   public OpenChatRestController(OpenChatService openChatService, UserService userService, SimpMessagingTemplate simpMessagingTemplate) {
@@ -112,7 +117,8 @@ public class OpenChatRestController {
     Long userId = ((CustomUserDetails) auth.getPrincipal()).getUserId();
 
     // 2) 이제 서비스 메서드 시그니처도 (roomId, targetNickname, userId) 로 바꿔주세요
-    openChatService.kick(roomId, targetNickname, userId);
+    String kickedEmail = openChatService.kick(roomId, targetNickname, userId);
+    chatSubscriptionManager.unsubscribeFromRoom(kickedEmail, roomId);
     return ResponseEntity.ok().build();
   }
 
@@ -159,13 +165,16 @@ public class OpenChatRestController {
 
   /** 특정 방의 (퇴장하지 않은) 참가자 닉네임 목록 조회 */
   @GetMapping("/rooms/{roomId}/participants")
-  public ResponseEntity<List<String>> getParticipants(@PathVariable Long roomId) {
+  public ResponseEntity<List<String>> getParticipants(@PathVariable Long roomId, @LoginUser AuthUser user) {
+    openChatService.checkActiveParticipant(roomId, user.id());
     List<String> nicknames = openChatService.getNicknamesInRoom(roomId);
     return ResponseEntity.ok(nicknames);
   }
 
   @GetMapping("/rooms/{roomId}/messages")
-  public ResponseEntity<List<ChatMessageResponse>> getMessages(@PathVariable Long roomId) {
+  public ResponseEntity<List<ChatMessageResponse>> getMessages(@PathVariable Long roomId, @LoginUser AuthUser user) {
+    // 기존: 참여하지 않은 방의 메시지 전체를 누구나 조회 가능
+    openChatService.checkActiveParticipant(roomId, user.id());
     List<ChatMessage> messages = openChatService.getMessages(roomId);
 
     List<ChatMessageResponse> dtoList = messages.stream()

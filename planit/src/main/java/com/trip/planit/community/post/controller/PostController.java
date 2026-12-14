@@ -1,12 +1,12 @@
 package com.trip.planit.community.post.controller;
 
-import com.trip.planit.User.security.CustomUserDetails;
+import com.trip.planit.global.auth.AuthUser;
+import com.trip.planit.global.auth.LoginUser;
 import com.trip.planit.community.post.dto.PostDto;
 import com.trip.planit.community.post.entity.Post;
 import com.trip.planit.community.post.service.PostService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -35,22 +35,23 @@ public class PostController {
     // 팔로우한 유저의 게시글 조회
     // 기존: @AuthenticationPrincipal User → principal 타입(CustomUserDetails) 불일치로 항상 null → 빈 배열 반환
     @GetMapping("/followed")
-    public ResponseEntity<List<PostDto>> getFollowedPosts(@AuthenticationPrincipal CustomUserDetails principal) {
-        return ResponseEntity.ok(postService.getFollowedPosts(principal.getUserId()));
+    public ResponseEntity<List<PostDto>> getFollowedPosts(@LoginUser AuthUser user) {
+        return ResponseEntity.ok(postService.getFollowedPosts(user.id()));
     }
 
     // 게시글 생성 (다중 이미지 업로드)
     @PostMapping
     public ResponseEntity<String> createPost(@ModelAttribute PostDto postDto,
-                                             @AuthenticationPrincipal CustomUserDetails principal) {
-        postService.createPost(postDto, principal != null ? principal.getUserId() : null);
+                                             @LoginUser AuthUser user) {
+        postService.createPost(postDto, user.id());
         return ResponseEntity.ok("게시글이 성공적으로 작성되었습니다.");
     }
 
     // 게시글 수정
     @PutMapping("/{id}")
-    public ResponseEntity<PostDto> updatePost(@PathVariable Long id, @RequestBody PostDto postDto) {
-        Post updatedPost = postService.updatePost(id, postDto);
+    public ResponseEntity<PostDto> updatePost(@PathVariable Long id, @RequestBody PostDto postDto,
+                                              @LoginUser AuthUser user) {
+        Post updatedPost = postService.updatePost(id, postDto, user);
         return ResponseEntity.ok(PostDto.fromEntity(updatedPost));
     }
 
@@ -62,8 +63,8 @@ public class PostController {
 
     // 게시글 삭제
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deletePost(@PathVariable Long id) {
-        postService.deletePost(id);
+    public ResponseEntity<Void> deletePost(@PathVariable Long id, @LoginUser AuthUser user) {
+        postService.deletePost(id, user);
         return ResponseEntity.noContent().build();
     }
 }

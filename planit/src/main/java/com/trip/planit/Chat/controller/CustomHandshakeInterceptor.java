@@ -23,7 +23,9 @@ public class CustomHandshakeInterceptor implements HandshakeInterceptor {
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
             if (authentication != null && authentication.isAuthenticated()) {
                 // 인증된 Principal을 attributes에 저장
-                attributes.put("principal", authentication.getPrincipal());
+                // Authentication 자체가 java.security.Principal (getName() = 이메일).
+                // 기존: getPrincipal()(CustomUserDetails)은 Principal 이 아니라 handshake 에서 항상 인증 실패
+                attributes.put("principal", authentication);
             }
         }
         return true;
