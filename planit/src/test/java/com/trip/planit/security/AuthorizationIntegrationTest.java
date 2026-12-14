@@ -208,6 +208,15 @@ class AuthorizationIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    @DisplayName("없는 가입 대상의 인증 요청은 500이 아니라 400 (@ResponseStatus 존중)")
+    void bad_request_exception_is_400() throws Exception {
+        mvc.perform(post("/public/users/register/email/verify").param("email", "nobody@test.com").param("verificationCode", "1"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/public/users/find/email/verify").param("email", "nobody@test.com").param("verificationCode", "1"))
+                .andExpect(status().isBadRequest());
+    }
+
     private User user(String email, String nickname) {
         return User.builder()
                 .email(email).password(passwordEncoder.encode(PASSWORD)).nickname(nickname)

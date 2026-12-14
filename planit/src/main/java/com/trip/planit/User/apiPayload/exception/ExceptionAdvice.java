@@ -93,7 +93,18 @@ public class ExceptionAdvice extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler
   public ResponseEntity<Object> exception(Exception e, WebRequest request){
-    e.printStackTrace();
+    // @ResponseStatus 가 붙은 예외(BadRequestException 400, NotFoundException 404, UnauthorizedException 401 등)는
+    // 그 상태 코드를 따른다. 기존: 이 핸들러가 모든 예외를 500 으로 덮어써 어노테이션이 무시됐음
+    org.springframework.web.bind.annotation.ResponseStatus rs = org.springframework.core.annotation.AnnotatedElementUtils
+        .findMergedAnnotation(e.getClass(), org.springframework.web.bind.annotation.ResponseStatus.class);
+    if (rs != null && rs.code() != HttpStatus.INTERNAL_SERVER_ERROR) {
+      HttpStatus st = rs.code();
+      ErrorStatus es = st == HttpStatus.NOT_FOUND ? ErrorStatus.NOT_FOUND_CUSTOM
+          : st == HttpStatus.UNAUTHORIZED ? ErrorStatus._UNAUTHORIZED
+          : st == HttpStatus.FORBIDDEN ? ErrorStatus._FORBIDDEN : ErrorStatus._BAD_REQUEST;
+      return handleExceptionInternalFalse(e, es, HttpHeaders.EMPTY, st, request, e.getMessage());
+    }
+    log.error("Unhandled exception", e);
     return handleExceptionInternalFalse(e, ErrorStatus._INTERNAL_SERVER_ERROR, HttpHeaders.EMPTY, ErrorStatus._INTERNAL_SERVER_ERROR.getHttpStatus(), request, e.getMessage());
   }
 
