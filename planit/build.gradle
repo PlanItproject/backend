@@ -33,6 +33,7 @@ repositories {
 
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation 'org.springframework.boot:spring-boot-starter-actuator' // 배포 헬스체크(/actuator/health)
 
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 
