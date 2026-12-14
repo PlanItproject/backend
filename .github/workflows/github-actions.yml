@@ -1,118 +1,112 @@
 name: CI/CD using GitHub Actions & Docker
 
+# PR: 테스트만 실행 / main·developer 푸시: 테스트 → 이미지 빌드·푸시 → 블루-그린 배포
 on:
+  pull_request:
+    branches: [ "main", "developer" ]
   push:
     branches: [ "main", "developer" ]
 
 permissions:
   contents: read
 
+# 같은 브랜치 배포가 겹쳐 실행되지 않도록 (진행 중인 배포는 취소하지 않고 대기)
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  CI-CD:
+  test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: planit
     steps:
+      - uses: actions/checkout@v4
 
-      # 1. 코드 체크아웃
-      - name: Checkout code
-        uses: actions/checkout@v3
-
-      # 2. JDK 21 설정
       - name: Set up JDK 21
-        uses: actions/setup-java@v3
+        uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: 'temurin'
+          cache: gradle
 
-      # 3. Gradle 캐싱 - 빌드 시간 향상
-      - name: Gradle Caching
-        uses: actions/cache@v3
+      # 기존: -x test 로 테스트를 건너뜀. 테스트는 H2(test 프로필)로 외부 DB·FCM 없이 실행된다
+      - name: Test
+        run: ./gradlew test --no-daemon
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
-      # 4. 환경별 YML 파일 생성 - application.yml
-      - name: Create application.yml
-        if: |
-          contains(github.ref, 'main') ||
-          contains(github.ref, 'developer')
-        run: |
-          mkdir -p ./src/main/resources
-          echo "${{ secrets.YML }}" > planit/src/main/resources/application.yml
-        shell: bash
+          name: test-report
+          path: planit/build/reports/tests/test
 
-      # 5. JWT Secret 추가
-      - name: Set JWT Secret
-        run: |
-          echo "jwt.secret=${{ secrets.JWT_SECRET }}" >> planit/src/main/resources/application.yml
-        shell: bash
+  deploy:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_ENV: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+      PUBLIC_PORT: ${{ github.ref_name == 'main' && '8082' || '8081' }}
+    steps:
+      - uses: actions/checkout@v4
 
-      # 6. 환경별 YML 파일 생성 - application-dev.yml
-      - name: Create application-dev.yml
-        if: contains(github.ref, 'developer')
-        run: |
-          echo "${{ secrets.YML_DEV }}" > planit/src/main/resources/application.yml
-        shell: bash
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
 
-      # 7. 환경별 YML 파일 생성 - application-prod.yml
-      - name: Create application-prod.yml
-        if: contains(github.ref, 'main')
-        run: |
-          echo "${{ secrets.YML_PROD }}" > planit/src/main/resources/application.yml
-        shell: bash
+      # 설정 파일(비밀값)을 src/main/resources 에 쓰지 않는다 → jar·이미지에 비밀값이 들어가지 않음
+      - name: Build jar
+        working-directory: planit
+        run: ./gradlew bootJar --no-daemon
 
-      # 8. Gradle 빌드 (테스트 제외)
-      - name: Build with Gradle
-        run: |
-          cd planit
-          ./gradlew build -x test
-      # 9. Docker 로그인
       - name: Docker Login
-        uses: docker/login-action@v2
+        uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      # 11. Docker 빌드 & 푸시 (프로덕션)
-      - name: Docker build & push to prod
-        if: contains(github.ref, 'main')
+      # 커밋 SHA 태그로도 푸시해 이전 버전으로 즉시 되돌릴 수 있게 한다
+      - name: Docker build & push
         run: |
-          docker build -f planit/Dockerfile-prod -t ${{ secrets.DOCKER_USERNAME }}/docker-test-prod planit
-          docker push ${{ secrets.DOCKER_USERNAME }}/docker-test-prod
-      # 12. Docker 빌드 & 푸시 (개발)
-      - name: Docker build & push to dev
-        if: contains(github.ref, 'developer')
-        run: |
-          # 중요: 마지막 인자로 '.'이 아닌 'planit' 폴더를 명시
-          docker build -f planit/Dockerfile-dev -t ${{ secrets.DOCKER_USERNAME }}/docker-test-dev planit
-          docker push ${{ secrets.DOCKER_USERNAME }}/docker-test-dev
-      # 13. 프로덕션 배포
-      - name: Deploy to prod
-        uses: appleboy/ssh-action@master
-        if: contains(github.ref, 'main')
+          IMAGE_REPO="${{ secrets.DOCKER_USERNAME }}/docker-test-${DEPLOY_ENV}"
+          docker build -f "planit/Dockerfile-${DEPLOY_ENV}" -t "$IMAGE_REPO:${GITHUB_SHA}" -t "$IMAGE_REPO:latest" planit
+          docker push "$IMAGE_REPO:${GITHUB_SHA}"
+          docker push "$IMAGE_REPO:latest"
+          echo "IMAGE=$IMAGE_REPO:${GITHUB_SHA}" >> "$GITHUB_ENV"
+
+      - name: Copy deploy script
+        uses: appleboy/scp-action@v0.1.7
         with:
-          host: ${{ secrets.HOST_PROD }}
-          username: ubuntu
+          host: ${{ github.ref_name == 'main' && secrets.HOST_PROD || secrets.HOST_DEV }}
+          username: ${{ github.ref_name == 'main' && 'ubuntu' || secrets.USERNAME }}
           key: ${{ secrets.PRIVATE_KEY }}
-          envs: GITHUB_SHA
-          script: |
-            sudo docker ps
-            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/docker-test-prod
-            sudo docker run -d -p 8082:8082 ${{ secrets.DOCKER_USERNAME }}/docker-test-prod
-            sudo docker image prune -f
-      # 14. 개발 환경 배포
-      - name: Deploy to dev
-        uses: appleboy/ssh-action@master
-        if: contains(github.ref, 'developer')
+          source: deploy/deploy.sh
+          target: planit-deploy
+          strip_components: 1
+
+      # 기존: docker run -d -p 8082:8082 만 실행 → 두 번째 배포부터 포트 충돌로 새 버전이 뜨지 않는데,
+      #       마지막 명령(image prune)이 성공해 단계가 '성공'으로 끝났음
+      # 변경: deploy.sh 가 헬스체크 통과 시에만 전환하고, 실패하면 0 이 아닌 코드로 종료 → 이 단계가 실패로 표시
+      - name: Deploy (blue-green)
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          APP_CONFIG: ${{ github.ref_name == 'main' && secrets.YML_PROD || secrets.YML_DEV }}
+          APP_ENV: |
+            JWT_SECRET=${{ secrets.JWT_SECRET }}
+            AMADEUS_CLIENT_ID=${{ secrets.AMADEUS_CLIENT_ID }}
+            AMADEUS_CLIENT_SECRET=${{ secrets.AMADEUS_CLIENT_SECRET }}
+          FIREBASE_JSON: ${{ secrets.FIREBASE_JSON }}
+          DOCKER: sudo docker
         with:
-          host: ${{ secrets.HOST_DEV }}
-          username: ${{ secrets.USERNAME }}
+          host: ${{ github.ref_name == 'main' && secrets.HOST_PROD || secrets.HOST_DEV }}
+          username: ${{ github.ref_name == 'main' && 'ubuntu' || secrets.USERNAME }}
           key: ${{ secrets.PRIVATE_KEY }}
-          port: 22
+          envs: IMAGE,DEPLOY_ENV,PUBLIC_PORT,APP_CONFIG,APP_ENV,FIREBASE_JSON,DOCKER
           script: |
-            sudo docker ps
-            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/docker-test-dev
-            sudo docker run -d -p 8081:8081 ${{ secrets.DOCKER_USERNAME }}/docker-test-dev
-            sudo docker image prune -f
+            set -e
+            bash ~/planit-deploy/deploy.sh

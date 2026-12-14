@@ -1,13 +1,14 @@
-# Dockerfile-prod
+# 운영 이미지: 워크플로에서 빌드한 jar 만 담는다. 설정·비밀값은 이미지에 넣지 않고 실행 시 주입한다.
+# 기존 openjdk:21-jre-slim 은 공식 openjdk 이미지가 JRE 변형을 11 까지만 제공하고 2022년 지원 종료된 이미지
+FROM eclipse-temurin:21-jre
 
-# 1. 베이스 이미지 설정 (Java 21 JRE만 포함)
-FROM openjdk:21-jre-slim
-
-# 2. 작업 디렉토리 설정
 WORKDIR /app
-
-# 3. 빌드된 애플리케이션 파일 복사
+RUN groupadd --system app && useradd --system --gid app --home /app app
 COPY build/libs/planit.jar /app/planit.jar
+RUN mkdir -p /app/uploads && chown -R app:app /app
+USER app
 
-# 4. 애플리케이션 실행
-CMD ["java", "-jar", "/app/planit.jar"]
+EXPOSE 8080
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75"
+# 설정 파일은 /config/application.yml 로 마운트 (deploy.sh)
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/planit.jar --server.port=8080 --spring.config.additional-location=optional:file:/config/"]

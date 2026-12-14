@@ -57,6 +57,20 @@ spring:
 server:
   address: 0.0.0.0
   port: 9090
+  shutdown: graceful            # 배포 전환 시 처리 중인 요청을 끝내고 종료
+
+# 배포 헬스체크: /actuator/health 만 노출 (DB·Redis 상태 포함, 상세 정보는 숨김)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+  health:
+    mail:
+      enabled: false            # SMTP 장애가 배포 실패로 번지지 않도록 제외
 
 jwt:
   secret: ${JWT_SECRET}
